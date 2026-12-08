@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /meta/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /players/{slug} {
+      allow read: if true;
+      allow write: if false;
+      match /nicknames/{nicknameId} {
+        allow read: if true;
+        allow create, delete: if false;
+        allow update: if
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upvotes']) &&
+          request.resource.data.upvotes is int &&
+          request.resource.data.upvotes >= 0 &&
+          (
+            request.resource.data.upvotes == resource.data.upvotes + 1 ||
+            request.resource.data.upvotes == resource.data.upvotes - 1
+          );
+      }
+    }
+  }
+}

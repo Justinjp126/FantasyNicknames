@@ -1,0 +1,109 @@
+name: Sync NFL Players & Nicknames
+
+on:
+  schedule:
+    # Twice weekly on Tuesdays and Fridays at 06:00 UTC
+    - cron: "0 6 * * 2,5"
+  workflow_dispatch:
+    inputs:
+      roster_limit:
+        description: "Number of top NFL players to sync from Sleeper"
+        required: false
+        default: "180"
+        type: string
+      scrape_limit:
+        description: "Max number of missing-nickname players to scrape (blank = all)"
+        required: false
+        default: "25"
+        type: string
+      dry_run:
+        description: "Run all pipeline steps in --dry-run mode without writing"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  sync-players:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: pipeline/requirements.txt
+
+      - name: Install pipeline dependencies
+        run: pip install -r pipeline/requirements.txt
+
+      - name: Configure Firebase service account key
+        env:
+          FIREBASE_SERVICE_ACCOUNT_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KEY }}
+        run: |
+          mkdir -p pipeline/.secrets
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT_KEY" ]; then
+            echo "FIREBASE_SERVICE_ACCOUNT_KEY secret is not set" >&2
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_KEY" > pipeline/.secrets/serviceAccountKey.json
+
+      - name: Sync NFL roster from Sleeper
+        env:
+          ROSTER_LIMIT: ${{ github.event.inputs.roster_limit || '180' }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: |
+          FLAGS="--limit $ROSTER_LIMIT --refresh"
+          if [ "$DRY_RUN" = "true" ]; then
+            FLAGS="$FLAGS --dry-run"
+          fi
+          python3 -m pipeline.sync_roster $FLAGS
+
+      - name: Download and resize missing player headshots
+        env:
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: |
+          FLAGS=""
+          if [ "$DRY_RUN" = "true" ]; then
+            FLAGS="--dry-run"
+          fi
+          python3 -m pipeline.headshots $FLAGS
+
+      - name: Scrape nicknames for players missing nicknames
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SCRAPE_LIMIT: ${{ github.event.inputs.scrape_limit || '25' }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: |
+          FLAGS="--missing-only"
+          if [ -n "$SCRAPE_LIMIT" ]; then
+            FLAGS="$FLAGS --limit $SCRAPE_LIMIT"
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            FLAGS="$FLAGS --dry-run"
+          fi
+          python3 -m pipeline.scrape_nicknames $FLAGS
+
+      - name: Commit newly generated headshots
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain fantasy-nicknames/public/playerHeadshots/)" ]; then
+            git add fantasy-nicknames/public/playerHeadshots/
+            git commit -m "chore(headshots): sync updated NFL player headshots"
+            git push
+          else
+            echo "No new headshots to commit."
+          fi
+
+      - name: Remove Firebase credentials
+        if: always()
+        run: rm -rf pipeline/.secrets

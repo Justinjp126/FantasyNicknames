@@ -1,26 +1,22 @@
 import React from "react";
 import { useLocation } from "react-router-dom";
-export default function Options(props) {
-  const pills = document.getElementsByClassName("pill");
-  let location = useLocation();
-  let path = location.pathname;
-  let classUpdate = "pill";
-  if (path.includes(props.name.toLowerCase())) {
-    classUpdate = "pill pillActive";
-  } else if ((path == "/") & (props.name == "Popular")) {
-    classUpdate = "pill pillActive";
+
+export default function Pill({ name }) {
+  const location = useLocation();
+  const segment = location.pathname.replace(/^\/+/, "").split("/")[0].toLowerCase();
+
+  let isActive = false;
+  if (segment === name.toLowerCase()) {
+    isActive = true;
+  } else if ((segment === "" || segment === "home") && name === "Popular") {
+    isActive = true;
   }
-  const handleClick = (event) => {
-    for (var i = 0; i < pills.length; i++) {
-      pills[i].classList.remove("pillActive");
-    }
-    event.target.classList.add("pillActive");
-  };
+
+  const classUpdate = isActive ? "pill pillActive" : "pill";
+
   return (
-    <>
-      <button onClick={handleClick} className={classUpdate}>
-        {props.name}
-      </button>
-    </>
+    <button type="button" className={classUpdate}>
+      {name}
+    </button>
   );
 }

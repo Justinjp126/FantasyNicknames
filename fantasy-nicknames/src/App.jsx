@@ -1,11 +1,10 @@
 import MainPage from "./pages/MainPage";
 import NicknamePage from "./pages/NicknamePage";
 import ContactPage from "./pages/ContactPage";
-import ContactPageSuccess from "./pages/ContactPageSuccess";
 import ErrorPage from "./pages/ErrorPage";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
-import "./css/styles.min.css";
-import { QueryClient, QueryClientProvider, useQuery } from "react-query";
+import "./css/styles.scss";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const queryClient = new QueryClient();
 
@@ -56,12 +55,12 @@ const router = createBrowserRouter([
     errorElement: <ErrorPage />,
   },
   {
-    path: "/contactSuccess",
-    element: <ContactPageSuccess />,
+    path: "/player/:slug",
+    element: <NicknamePage />,
     errorElement: <ErrorPage />,
   },
   {
-    path: "/player/",
+    path: "/player",
     element: <NicknamePage />,
     errorElement: <ErrorPage />,
   },

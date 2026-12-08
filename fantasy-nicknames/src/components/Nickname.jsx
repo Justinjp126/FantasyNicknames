@@ -1,39 +1,52 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import Upvote from "../components/Upvote";
-export default function Nickname(props) {
-  var nicknamesArray = [];
-  var upvoteCounterArray = [];
+import { sortNicknames } from "../utils/catalog";
 
-  const nicknamesObj = Object.values(props.items.nicknames);
+export default function Nickname({ nicknames, playerSlug }) {
+  const [sortBy, setSortBy] = useState("upvotes");
 
-  for (var i = 0; i < nicknamesObj.length; i++) {
-    nicknamesArray.push(nicknamesObj[i][0]);
-    upvoteCounterArray.push(nicknamesObj[i][1]);
+  if (!nicknames || nicknames.length === 0) {
+    return (
+      <div className="nickname">
+        <p style={{ opacity: 0.5, padding: "1rem" }}>
+          No nicknames yet for this player.
+        </p>
+      </div>
+    );
   }
-  const [counters, setCounters] = useState(upvoteCounterArray);
-  const setCount = (index, newCounter) => {
-    const newCounters = Object.assign([], counters);
-    newCounters[index] = newCounter;
-    setCounters(newCounters);
-  };
+
+  const sorted = sortNicknames(nicknames, sortBy);
 
   return (
-    <>
-      <div className="nickname">
-        <ol className="nickname__ol" id={props.items}>
-          <div>
-            {counters.map((counter, index) => (
-              <Upvote
-                index={index}
-                counter={counter}
-                setCount={setCount}
-                nicknamesArray={nicknamesArray}
-                playerName={props.items.name}
-              />
-            ))}
-          </div>
-        </ol>
+    <div className="nickname">
+      <div className="sort-toggle">
+        <button
+          type="button"
+          className={`sort-toggle__btn ${sortBy === "upvotes" ? "sort-toggle__btn--active" : ""}`}
+          onClick={() => setSortBy("upvotes")}
+        >
+          Top
+        </button>
+        <button
+          type="button"
+          className={`sort-toggle__btn ${sortBy === "createdAt" ? "sort-toggle__btn--active" : ""}`}
+          onClick={() => setSortBy("createdAt")}
+        >
+          Newest
+        </button>
       </div>
-    </>
+      <ol className="nickname__ol">
+        <div>
+          {sorted.map((nick, index) => (
+            <Upvote
+              key={nick.id}
+              index={index}
+              nickname={nick}
+              playerSlug={playerSlug}
+            />
+          ))}
+        </div>
+      </ol>
+    </div>
   );
 }

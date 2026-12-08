@@ -1,0 +1,9 @@
+firebase-admin
+requests
+beautifulsoup4
+lxml
+Pillow
+anthropic
+pydantic
+python-dotenv
+tenacity
